@@ -4,6 +4,7 @@
 __Translations, templates and two-way data binding for React - with a single hook__
 
 ![React support](https://img.shields.io/badge/React-18%20and%20newer-blue)
+![React Native support](https://img.shields.io/badge/React%20Native-Expo%20included-blue)
 ![TypeScript support](https://img.shields.io/badge/TypeScript-types%20included-blue)
 ![Size](https://img.shields.io/badge/size-14%20KB%20gzip-green)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-green)
@@ -28,6 +29,7 @@ The heading changes while you type. Its text comes from ``culture/en-US/page.jso
 - __Inputs__ are connected to a variable with ``bind()``, in both directions.
 - __Templates__ are the same HTML files which ATMF uses in PHP, NodeJS and the browser.
 - __Safe by default.__ What your visitors type is shown as text. It's never executed as HTML or as ATMF.
+- __Mobile apps too.__ The same hook, translations and templates work in [React Native and Expo](#react-native-and-expo).
 - __Nothing to configure.__ No build step, and no provider in the browser. It works with StrictMode, the React Compiler and [server rendering](#server-rendering).
 
 __Content__
@@ -43,6 +45,7 @@ __Content__
 [Extensions](#extensions) •
 [Safe output](#safe-output) •
 [Server rendering](#server-rendering) •
+[React Native and Expo](#react-native-and-expo) •
 [Testing](#testing) •
 [Coming from the browser version](#coming-from-the-browser-version) •
 [API](#api) •
@@ -646,6 +649,185 @@ export default function Providers({ children, ...options }) {
 
 &nbsp;
 
+# React Native and Expo
+The same hook works in mobile apps. Import it from ``atmf-js/react-native``. Variables, translations, cultures, extensions and loading are the same as in the rest of this guide. Only the [inputs](#native-inputs), the [templates](#native-templates) and the place of the files are different.
+
+You need Expo SDK 53 or newer. Without Expo it's React Native 0.79 or newer.
+
+__1. Install__
+```bash
+npm install skito/ATMF-JS
+```
+npm 12 and newer need [a permission](#quick-start) for packages from GitHub.
+
+__2. Set up Metro__, so your HTML templates become a part of the app. Create ``metro.config.js`` if you don't have it:
+```javascript
+const { getDefaultConfig } = require('expo/metro-config'); // Without Expo it's '@react-native/metro-config'
+const { withATMF } = require('atmf-js/metro');
+
+module.exports = withATMF(getDefaultConfig(__dirname));
+```
+If you change other settings too, for example for SVG files, ``withATMF()`` must be around all of them. From now on every ``.html`` file which you import is a text. After a change in this file start with ``npx expo start --clear``.
+
+__3. Add the translations and the templates__ in the main folder of the app. They are the same files as [for the web](#quick-start).
+```
+culture/en-US/page.json
+culture/bg-BG/page.json
+templates/product.html
+atmf.js
+App.js
+```
+
+``atmf.js``
+```javascript
+import { ATMF } from 'atmf-js/react-native';
+
+// Everything in the two folders. New files need no changes here.
+ATMF.SetFiles({
+    culture: require.context('./culture', true, /\.json$/),
+    templates: require.context('./templates', true, /\.html$/)
+});
+
+ATMF.vars = { user: { name: 'Ann' }, count: 1 };
+```
+
+__4. Use them__
+
+``App.js``
+```jsx
+import './atmf';
+import { Button, Text, TextInput, View } from 'react-native';
+import { Template, useATMF } from 'atmf-js/react-native';
+
+export default function App() {
+    const { __, set, bind, setCulture } = useATMF();
+
+    return (
+        <View style={{ padding: 60 }}>
+            <Text>{__('@page.title')}</Text>
+
+            <TextInput {...bind('$user.name')} />
+            <Text>{__('@page.hello', __('$user.name'))}</Text>
+
+            <Button title="+" onPress={() => set('$count', count => count + 1)} />
+            <Text>{__('@page.items', __('$count'))}</Text>
+
+            <Template name="product" vars={{ product: { name: 'Tea', isNew: true } }} />
+
+            <Button title="Български" onPress={() => setCulture('bg-BG')} />
+        </View>
+    );
+}
+```
+
+The files are inside the app, so it works without a connection and there's nothing to wait for. While you are working on it, the changes in them appear at once. There's a bigger example in [demos/react-native](https://github.com/skito/ATMF-JS/tree/main/demos/react-native).
+
+### Native inputs
+``bind()`` is for ``TextInput``, ``Switch`` and all components with the same properties.
+
+| Input | Code | The variable is |
+|---|---|---|
+| Text | ``<TextInput {...bind('$user.name')} />`` | Text |
+| Number | ``<TextInput keyboardType="numeric" {...bind('$age')} />`` | Text, e.g. ``'30'``. Conditions compare it as a number |
+| Switch | ``<Switch {...bind('$agree')} />`` | ``true`` or ``false`` |
+| Checkbox (``expo-checkbox``) | ``<Checkbox {...bind('$agree')} />`` | ``true`` or ``false`` |
+| Several switches | ``<Switch {...bind('$colors', 'red')} />`` | List of the chosen, e.g. ``['red']``. Assign ``[]`` to the variable first |
+
+A switch or a checkbox needs ``true`` or ``false``. If your server sends ``1`` or ``0``, change it first, e.g. ``set('$agree', user.agree == 1)``.
+
+All others have different properties, so write them yourself:
+```jsx
+<Pressable onPress={() => set('$plan', 'free')}><Text>{__('$plan') == 'free' ? '●' : '○'} Free</Text></Pressable>
+<Picker selectedValue={__('$size')} onValueChange={size => set('$size', size)}>...</Picker>
+<Slider value={__('$volume')} onValueChange={volume => set('$volume', volume)} />
+```
+
+### Native templates
+There's no HTML in a mobile app, so ``Template`` shows the tags with native components: texts, headings, lists, tables, links and images. A template with only a text and tags like ``<b>`` can also be inside a ``<Text>``.
+
+There's no CSS too. Give the styles by tag or by class. The text styles are used by everything inside the element, as in CSS.
+```jsx
+const styles = StyleSheet.create({
+    h3: { fontSize: 22 },
+    '.price': { color: 'green' },
+    '.card': { padding: 16, borderRadius: 8, backgroundColor: 'white' }
+});
+
+<Template name="product" style={{ fontSize: 16, color: '#333' }} styles={styles} />
+```
+
+| Property | What it does |
+|---|---|
+| ``name`` ``label`` ``markup`` ``vars`` ``fallback`` | The same as [on the web](#templates) |
+| ``style`` | Style of the whole template |
+| ``styles`` | Styles by tag or by class. ``listStyleType: 'none'`` removes the dots of a list |
+| ``onLink`` | Called with the address when a link is pressed |
+| ``components`` | Your components instead of a tag. They receive its attributes, ``style`` and ``children`` |
+| All others | Go to the element around it, e.g. ``testID``, ``onPress`` or ``ref``. ``selectable`` is for all texts inside. ``numberOfLines`` works only if the template is a single text |
+
+__Links__ to web pages, e-mails and phones are opened by the phone. Open the screens of your app with ``onLink``:
+```jsx
+<Template markup="{@page.terms}" onLink={href => router.push(href)} />   // Expo Router
+```
+
+__Images__ need a full address, a width and a height: ``<img src="https://example.com/logo.png" width="80" height="40">``. For images inside your app, and for everything else which can't be shown, such as ``<svg>``, ``<video>`` or ``<input>``, give a component:
+```jsx
+const Logo = ({ style }) => <Image source={require('./assets/logo.png')} style={style} />;
+
+<Template name="header" components={{ logo: Logo }} />   // <logo /> in the template
+```
+
+The attribute ``style`` in the HTML isn't used. A whole page with its own CSS is better in a ``WebView``. Get its HTML with ``ATMF.Rend()``.
+
+### The language of the phone
+```javascript
+import { getLocales } from 'expo-localization';
+
+const available = ['en-US', 'bg-BG'];
+const find = ({ languageTag, languageCode }) => available.find(culture => culture == languageTag)
+    ?? available.find(culture => culture.split('-')[0] == languageCode);
+
+ATMF.SetCulture(getLocales().map(find).find(Boolean) ?? available[0]);
+```
+Put it at the end of ``atmf.js``. ``expo-localization`` is installed with ``npx expo install expo-localization``.
+
+### Files from your server
+The app can also load the files from your website, so you can change a text without a new version of the app. Write the full address, because a mobile app has no folders like ``/culture``:
+```javascript
+ATMF.SetCultureDiscoveryPath('https://example.com/culture');
+ATMF.SetTemplateDiscoveryPath('https://example.com/templates');
+```
+
+### Expo Router and the web
+With Expo Router put ``import '../atmf'`` in ``app/_layout.jsx``. If the app has a web version too, its pages are rendered on a server, so it needs [a provider](#server-rendering) instead of ``atmf.js``:
+```jsx
+import { Stack } from 'expo-router';
+import { ATMFProvider } from 'atmf-js/react-native';
+
+const files = {
+    culture: require.context('../culture', true, /\.json$/),
+    templates: require.context('../templates', true, /\.html$/)
+};
+const vars = { user: { name: 'Ann' }, count: 1 };
+
+export default function Layout() {
+    return <ATMFProvider files={files} vars={vars} fallbackCulture="en-US"><Stack /></ATMFProvider>;
+}
+```
+Inside a provider the imported ``ATMF`` is another instance, so in the components take it from the hook: ``const { ATMF } = useATMF()``.
+
+### Tests
+Jest needs ``atmf-js`` next to the packages of React Native:
+```javascript
+transformIgnorePatterns: ['/node_modules/(?!(.pnpm|react-native|@react-native|expo|@expo|atmf-js))']
+```
+Give the texts with [``ATMFProvider``](#testing). ``require.context()`` is only in Metro, so if the tested component imports ``atmf.js``, replace it in the test:
+```javascript
+jest.mock('./atmf', () => ({}));
+```
+
+&nbsp;
+
 # Testing
 With ``ATMFProvider`` every test has its own variables, translations and templates. What you give to it isn't loaded from a file.
 ```jsx
@@ -669,7 +851,7 @@ Jest needs one more line in its configuration, because the library is published 
 ```javascript
 transformIgnorePatterns: ['/node_modules/(?!(.pnpm|atmf-js)/)']
 ```
-With ``next/jest`` write ``transpilePackages: ['atmf-js']`` in ``next.config.js`` instead.
+Mobile apps [need a little more](#react-native-and-expo). With ``next/jest`` write ``transpilePackages: ['atmf-js']`` in ``next.config.js`` instead.
 
 &nbsp;
 
@@ -724,6 +906,7 @@ Gives the components inside it an instance of their own.
 | ``translations`` | Loaded translations of the culture, e.g. ``{ page: { title: 'My shop' } }`` |
 | ``templates`` | Loaded templates, e.g. ``{ header: '<h1>{$title}</h1>' }`` |
 | ``vars`` | Variables |
+| ``files`` | Files which are a part of the app, see ``SetFiles()`` below |
 | ``engine`` | Your instance instead of all these, e.g. ``new ATMFEngine({ culture: 'bg-BG' })`` |
 
 ### ATMF
@@ -741,6 +924,7 @@ The instance of all components which are not inside a provider. ``new ATMFEngine
 | ``Preload(...files)`` | Loads files before they are needed. Returns a promise |
 | ``SetCultureDiscoveryPath(path)`` | The folder with the translations, ``/culture`` by default |
 | ``SetTemplateDiscoveryPath(path, extension)`` | The folder with the templates, ``/templates`` by default |
+| ``SetFiles({ culture, templates })`` | Uses files which are a part of the app, e.g. ``SetFiles({ culture: require.context('./culture', true, /\.json$/) })``. It's for Metro and webpack |
 | ``DiscoverCulture(culture, namespace)`` | [Replace it](#loading) to load the translations from another place |
 | ``DiscoverTemplate(name)`` | [Replace it](#loading) to load the templates from another place |
 
@@ -765,4 +949,4 @@ Write ``__<User | null>('$user')`` if it may not have a value yet. Names which y
 - __``/date`` isn't a clock.__ It's updated together with the component. For a clock, change a variable every second, like in the [demo](https://github.com/skito/ATMF-JS/blob/main/demos/react/src/App.jsx).
 - __HTML for another library__, e.g. for the popup of a map, comes from ``ATMF.Rend()``. For React components use [``createRoot()`` with ``flushSync()``](https://react.dev/reference/react-dom/server/renderToString#removing-rendertostring-from-the-client-code). ``renderToString()`` is for the server. In the browser it shows the first values of a provider, not the current ones.
 - __A missing file or translation__ never breaks the page. Look for warnings which start with ``ATMF`` in the console.
-- __Changes in the JSON files and templates__ inside ``public`` are visible after a reload of the page.
+- __Changes in the JSON files and templates__ inside ``public`` (on the web) are visible after a reload of the page.

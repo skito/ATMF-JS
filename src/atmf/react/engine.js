@@ -53,7 +53,7 @@ const trustedHTML = html => new TrustedHTML(html);
 
 class ATMFEngine extends Engine {
 
-    constructor({ culture, fallbackCulture = '', translations = {}, templates = {}, vars = {} } = {}) {
+    constructor({ culture, fallbackCulture = '', translations = {}, templates = {}, vars = {}, files } = {}) {
         super(false);
 
         // For const { __ } = new ATMFEngine(). The components always get the same Set() and SetCulture().
@@ -80,6 +80,7 @@ class ATMFEngine extends Engine {
         this.templates = Object.create(null);
         for (const name in templates) this.SetTemplate(name, templates[name]);
         this._SetTranslations(this._currentCulture, translations);
+        if (files) this.SetFiles(files);
     }
 
     get vars() {
@@ -354,6 +355,24 @@ class ATMFEngine extends Engine {
     SetTemplateDiscoveryPath(path, ext) {
         super.SetTemplateDiscoveryPath(path, ext);
         this._Rediscover(id => id.charAt(0) == '#', this.DiscoverTemplate != DiscoverTemplate);
+    }
+
+    // Files which are a part of the app, e.g. SetFiles({ culture: require.context('./culture', true, /\.json$/) })
+    SetFiles({ culture: cultures, templates }) {
+        const read = (files, path) => files.keys().includes(path) ? files(path) : null;
+        if (cultures) this.DiscoverCulture = (culture, name) => read(cultures, `./${culture}/${name}.json`);
+        if (templates) this.DiscoverTemplate = name => read(templates, `./${name}.${this._templateDiscoveryExt[0]}`);
+
+        // While you are working on the app, this is called again after every change in a file
+        for (const [id, file] of [...this._files]) {
+            const isTemplate = id.charAt(0) == '#';
+            if (!('failed' in file) || !(isTemplate ? templates : cultures)) continue;
+            if (isTemplate) delete this.templates[id.substr(10)];
+            this._files.delete(id);
+            this._Discover(id);
+        }
+        this._MergeTranslations();
+        this._Notify();
     }
 
     // What is already loaded stays, the other files are requested from the new place
@@ -640,7 +659,7 @@ const ReadResponse = async content => {
     if (!content.ok) throw Object.assign(new Error(`${content.url} responded with status ${content.status}`), { status: content.status });
 
     // Development servers respond with the index page instead of "404 Not Found"
-    const text = await content.text();
+    const text = (await content.text())?.replace(/^\uFEFF/, ''); // The browsers remove it, but React Native doesn't
     if (/^\s*<(!doctype|html)\b/i.test(text)) throw new Error(`${content.url} doesn't exist, the server responded with a web page`);
     return text;
 };
@@ -652,6 +671,8 @@ const ReadTranslations = content => {
 };
 const ReadTemplate = content => {
     if (typeof content?.default == 'string') content = content.default;
+    if (typeof content == 'number' || /^\S+\.html(\?\S*)?$/.test(content))
+        throw new Error('This is the address of the file, not its content. For React Native add withATMF() in metro.config.js');
     if (typeof content != 'string') throw new Error('It must be a text');
     return content;
 };
@@ -660,7 +681,12 @@ const IsPath = path => !/[\\?#%:\0-\x1F]/.test(path) && path.split('/').every(pa
 const EncodePath = path => path.split('/').map(encodeURIComponent).join('/');
 const Request = url => {
     if (typeof window == 'undefined' && !/^https?:/i.test(url)) throw new Error('On the server pass it to <ATMFProvider>');
-    return fetch(url);
+
+    // Without a server a mobile app has no folders. Expo Router can still load them from its own one.
+    const isFolder = typeof navigator != 'undefined' && navigator.product == 'ReactNative' && !/^\w+:/.test(url);
+    return !isFolder ? fetch(url) : fetch(url).catch(error => {
+        throw new TypeError(`${error.message}. A mobile app needs the full address or files which are a part of it, see "React Native and Expo" in the guide`);
+    });
 };
 
 // The keys may have dots, e.g. vars={{ 'user.name': 'Ann' }}. The longest one is used, the same as in ATMFVariables.SelectQuery().

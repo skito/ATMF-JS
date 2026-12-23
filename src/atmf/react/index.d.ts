@@ -55,6 +55,21 @@ export interface ATMFOptions {
     /** Loaded templates by name, e.g. { header: '<h1>{$title}</h1>' } */
     templates?: Record<string, string> | undefined;
     vars?: Record<string, any> | undefined;
+    /** Files which are a part of the app */
+    files?: ATMFFiles | undefined;
+}
+
+/** All files in a folder. This is what require.context() returns. */
+export interface ATMFFolder {
+    (path: string): any;
+    keys(): string[];
+}
+
+export interface ATMFFiles {
+    /** E.g. require.context('./culture', true, /\.json$/) */
+    culture?: ATMFFolder | undefined;
+    /** E.g. require.context('./templates', true, /\.html$/) */
+    templates?: ATMFFolder | undefined;
 }
 
 export interface ATMFExtensionObject {
@@ -87,6 +102,9 @@ export class ATMFEngine {
 
     SetTemplate(name: string, source: string): void;
     SetTemplateDiscoveryPath(path: string, extension?: string): void;
+
+    /** Uses files which are a part of the app, instead of loading them from a server */
+    SetFiles(files: ATMFFiles): void;
 
     GetExtension(name: string): ATMFExtensionObject | null;
 

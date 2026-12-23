@@ -1,7 +1,7 @@
 {
   "name": "atmf-js",
   "version": "1.1.0",
-  "description": "Localized templates for the browser, React and NodeJS. Javascript support for ATMF (Advanced-Template-Markup-Format).",
+  "description": "Localized templates for the browser, React, React Native and NodeJS. Javascript support for ATMF (Advanced-Template-Markup-Format).",
   "keywords": [
     "atmf",
     "i18n",
@@ -10,6 +10,8 @@
     "template-engine",
     "templates",
     "react",
+    "react-native",
+    "expo",
     "data-binding"
   ],
   "homepage": "https://github.com/skito/ATMF-JS",
@@ -28,12 +30,26 @@
       "types": "./src/atmf/react/index.d.ts",
       "default": "./src/atmf/react/index.js"
     },
+    "./react-native": {
+      "types": "./src/atmf/react-native/index.d.ts",
+      "default": "./src/atmf/react-native/index.js"
+    },
+    "./metro": {
+      "types": "./src/atmf/react-native/metro.d.cts",
+      "default": "./src/atmf/react-native/metro.cjs"
+    },
     "./package.json": "./package.json"
   },
   "typesVersions": {
     "*": {
       "react": [
         "./src/atmf/react/index.d.ts"
+      ],
+      "react-native": [
+        "./src/atmf/react-native/index.d.ts"
+      ],
+      "metro": [
+        "./src/atmf/react-native/metro.d.cts"
       ]
     }
   },
@@ -45,16 +61,21 @@
     "test": "node --test \"tests/*.test.js\""
   },
   "peerDependencies": {
-    "react": ">=18"
+    "react": ">=18",
+    "react-native": ">=0.79"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": true
+    },
+    "react-native": {
       "optional": true
     }
   },
   "devDependencies": {
     "jsdom": "^31.0.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-native-web": "^0.21.4"
   }
 }

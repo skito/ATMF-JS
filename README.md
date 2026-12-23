@@ -6,6 +6,7 @@ __Javascript support for ATMF (Advanced-Template-Markup-Format)__
 ![Browser support](https://img.shields.io/badge/Browser-yellow)
 ![NodeJS support](https://img.shields.io/badge/NodeJS-green)
 ![ReactJS support](https://img.shields.io/badge/React-blue)
+![React Native support](https://img.shields.io/badge/React_Native-lightblue)
 
 ![Cover](cover.png)
  
@@ -18,6 +19,7 @@ The ATMF engine is written in pure Javascript and it executes in all JS ecosyste
 - [Get started with Browser](https://github.com/skito/ATMF-JS/blob/main/README-BROWSER.md)
 - [Get started with NodeJS](https://github.com/skito/ATMF-JS/blob/main/README-NODEJS.md)
 - [Get started with React](https://github.com/skito/ATMF-JS/blob/main/README-REACT.md)
+- [Get started with React Native and Expo](https://github.com/skito/ATMF-JS/blob/main/README-REACT.md#react-native-and-expo)
 
 # Installation
 In the browser you can load the files from ``src`` directly, there's no build step. With NodeJS or a bundler install the package:
@@ -27,10 +29,11 @@ npm install skito/ATMF-JS
 npm 12 and newer need a permission for packages from GitHub: put ``allow-git=root`` in a file ``.npmrc`` in your project.
 
 ```javascript
-import 'atmf-js/browser';                         // Browser, adds the global ATMF and __()
-import ATMF from 'atmf-js/node';                  // NodeJS, adds the same globals
-import { ATMF, useATMF } from 'atmf-js/react';    // React
-import ATMFEngine from 'atmf-js';                 // Only the engine, for your own library
+import 'atmf-js/browser';                                // Browser, adds the global ATMF and __()
+import ATMF from 'atmf-js/node';                         // NodeJS, adds the same globals
+import { ATMF, useATMF } from 'atmf-js/react';           // React
+import { ATMF, useATMF } from 'atmf-js/react-native';    // React Native and Expo
+import ATMFEngine from 'atmf-js';                        // Only the engine, for your own library
 ```
 
 # Demos
@@ -39,6 +42,7 @@ The demos use the same templates and translations from ``demos/common``.
 - ``demos/browser`` - serve the main folder of the repository, e.g. with ``npx http-server``, and open ``/demos/browser/``
 - ``demos/node`` - run ``node demos/node/app.js`` and open ``http://127.0.0.1:3000``
 - ``demos/react`` - run ``npm install`` and ``npm run dev`` inside the folder
+- ``demos/react-native`` - run ``npm install`` and ``npx expo start`` inside the folder, then scan the code with Expo Go or press ``w`` for the browser
 
 # Prototyping
 Depending on your environment or framework you might want to have custom discovery of templates and language resources. You can prototype the ATMF engine in order to meet your requirements.
