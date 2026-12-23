@@ -6,13 +6,15 @@ class DateExtension {
 
     Get(args) {
 
-        if (typeof args[0] != 'undefined' && typeof args[0] == 'config:format')
+        if (typeof args[0] != 'undefined' && args[0] == 'config:format')
             return this.config.format;
 
         var format = typeof args[0] != 'undefined' && args[0] != '_' ? args[0] : this.config.format;
-        var date = typeof args[1] != 'undefined' && args[1] != '_' ? new Date(parseInt(args[1]) * 1000) : new Date();
+        // Unix timestamp in seconds, same as the PHP version. Current time if it's not set.
+        const hasTimestamp = !['undefined', 'null', '', '_'].includes(String(args[1]));
+        var date = hasTimestamp ? new Date(parseInt(args[1]) * 1000) : new Date();
 
-        return this.FormatString(format, date);
+        return isNaN(date) ? '' : this.FormatString(format, date);
     }
 
     Set(args, value) {
@@ -31,7 +33,16 @@ class DateExtension {
     FormatString(format, date) {
 
         format = String(format);
-        date = typeof data != 'undefined' ? date : new Date();
+        date = typeof date != 'undefined' ? date : new Date();
+
+        const formatAs = (format) => this.FormatString(format, date);
+        const pad = (number, length) => String(number).padStart(length, '0');
+        const dayOfYear = (date) => Math.round((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 1)) / 86400000);
+
+        // ISO-8601 weeks belong to the year of their Thursday
+        const thursday = new Date(date.getFullYear(), date.getMonth(), date.getDate() - (date.getDay() + 6) % 7 + 3);
+        const offset = Math.abs(date.getTimezoneOffset());
+        const offsetSign = date.getTimezoneOffset() <= 0 ? '+' : '-';
 
         var formats = {
             a: function (date) {
@@ -41,10 +52,11 @@ class DateExtension {
                 return date.getHours() < 12 ? "AM" : "PM";
             },
             B: function (date) {
-                return ("000" + Math.floor((date.getHours() * 60 * 60 + (date.getMinutes() + 60 + date.getTimezoneOffset()) * 60 + date.getSeconds()) / 86.4) % 1000).slice(-3);
+                // Swatch Internet Time is based on UTC+1
+                return pad(Math.floor(((date.getUTCHours() + 1) % 24 * 3600 + date.getUTCMinutes() * 60 + date.getUTCSeconds()) / 86.4), 3);
             },
             c: function (date) {
-                return date_to_string("Y-m-d\\TH:i:s", date);
+                return formatAs("Y-m-d\\TH:i:sP");
             },
             d: function (date) {
                 return (date.getDate() < 10 ? "0" : "") + date.getDate();
@@ -74,10 +86,7 @@ class DateExtension {
                 }
             },
             e: function (date) {
-                var
-                    first = parseInt(Math.abs(date.getTimezoneOffset() / 60), 10),
-                    second = Math.abs(date.getTimezoneOffset() % 60);
-                return (new Date().getTimezoneOffset() < 0 ? "+" : "-") + (first < 10 ? "0" : "") + first + (second < 10 ? "0" : "") + second;
+                return formatAs("O");
             },
             F: function (date) {
                 switch (date.getMonth()) {
@@ -119,14 +128,13 @@ class DateExtension {
                 }
             },
             g: function (date) {
-                return date.getHours() > 12 ? date.getHours() - 12 : date.getHours();
+                return date.getHours() % 12 || 12;
             },
             G: function (date) {
                 return date.getHours();
             },
             h: function (date) {
-                var hour = date.getHours() > 12 ? date.getHours() - 12 : date.getHours();
-                return (hour < 10 ? "0" : "") + hour;
+                return pad(date.getHours() % 12 || 12, 2);
             },
             H: function (date) {
                 return (date.getHours() < 10 ? "0" : "") + date.getHours();
@@ -203,7 +211,7 @@ class DateExtension {
                         return "Oct";
 
                     case 10:
-                        return "Noe";
+                        return "Nov";
 
                     case 11:
                         return "Dec";
@@ -216,22 +224,16 @@ class DateExtension {
                 return date.getDay() == 0 ? 7 : date.getDay();
             },
             o: function (date) {
-                return date.getWeekYear();
+                return thursday.getFullYear();
             },
             O: function (date) {
-                var
-                    first = parseInt(Math.abs(date.getTimezoneOffset() / 60), 10),
-                    second = Math.abs(date.getTimezoneOffset() % 60);
-                return (new Date().getTimezoneOffset() < 0 ? "+" : "-") + (first < 10 ? "0" : "") + first + (second < 10 ? "0" : "") + second;
+                return offsetSign + pad(Math.floor(offset / 60), 2) + pad(offset % 60, 2);
             },
             P: function (date) {
-                var
-                    first = parseInt(Math.abs(date.getTimezoneOffset() / 60), 10),
-                    second = Math.abs(date.getTimezoneOffset() % 60);
-                return (new Date().getTimezoneOffset() < 0 ? "+" : "-") + (first < 10 ? "0" : "") + first + ":" + (second < 10 ? "0" : "") + second;
+                return offsetSign + pad(Math.floor(offset / 60), 2) + ":" + pad(offset % 60, 2);
             },
             r: function (date) {
-                return date_to_string("D, d M Y H:i:s O", date);
+                return formatAs("D, d M Y H:i:s O");
             },
             s: function (date) {
                 return (date.getSeconds() < 10 ? "0" : "") + date.getSeconds();
@@ -249,13 +251,7 @@ class DateExtension {
 
                     case 3:
                     case 23:
-                        return "th";
-
-                    case 7:
-                    case 8:
-                    case 27:
-                    case 28:
-                        return "th";
+                        return "rd";
 
                     default:
                         return "th";
@@ -265,22 +261,22 @@ class DateExtension {
                 return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
             },
             T: function (date) {
-                var abbreviation = String(date).match(/\(([^\)]+)\)$/) || String(date).match(/([A-Z]+) [\d]{4}$/);
-                if (abbreviation)
-                    abbreviation = abbreviation[1].match(/[A-Z]/g).join("");
-                return abbreviation;
+                // The name of the time zone is in the language of the system, so it may have no Latin capitals
+                const abbreviation = String(date).match(/\(([^\)]+)\)$/) || String(date).match(/([A-Z]+) [\d]{4}$/);
+                const letters = abbreviation ? abbreviation[1].match(/[A-Z]/g) : null;
+                return letters ? letters.join("") : formatAs("P");
             },
             u: function (date) {
-                return date.getMilliseconds() * 1000;
+                return pad(date.getMilliseconds() * 1000, 6);
             },
             U: function (date) {
-                return Math.round(date.getTime() / 1000);
+                return Math.floor(date.getTime() / 1000);
             },
             w: function (date) {
                 return date.getDay();
             },
             W: function (date) {
-                return date.getWeek();
+                return pad(Math.floor(dayOfYear(thursday) / 7) + 1, 2);
             },
             y: function (date) {
                 return String(date.getFullYear()).substring(2, 4);
@@ -289,10 +285,10 @@ class DateExtension {
                 return date.getFullYear();
             },
             z: function (date) {
-                return Math.floor((date.getTime() - new Date(date.getFullYear(), 0, 1).getTime()) / (1000 * 60 * 60 * 24));
+                return dayOfYear(date);
             },
             Z: function (date) {
-                return (date.getTimezoneOffset() < 0 ? "+" : "-") + (date.getTimezoneOffset() * 24);
+                return -date.getTimezoneOffset() * 60;
             }
         };
 

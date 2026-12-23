@@ -12,7 +12,7 @@
         <script>
             window.onload = function () {
                 // Configure auto discovery
-                const culture = GET('locale') || 'en-US';
+                const culture = ['en-US', 'bg-BG'].includes(GET('locale')) ? GET('locale') : 'en-US'; // Only the known ones
                 ATMF.SetTemplateDiscoveryPath('../common/templates/', 'html');
                 ATMF.SetCultureDiscoveryPath('../common/culture');
                 ATMF.SetCulture(culture);
@@ -40,7 +40,7 @@
                 /** 
                  *  IMPORTANT: 
                  *  As template and translation data loads asynchronously
-                 *  you will not receive the data immidiatley if it's not loaded.
+                 *  you will not receive the data immediately if it's not loaded.
                  *  "Promise" solution is in progress...
                  * 
                  * */
@@ -98,10 +98,10 @@
         <footer data-atmf="{#template #inline}" style="margin: 20px 0px 20px 0px;padding:10px;border:1px solid black;">
             <!-- 
                 Use either <textarea> or <xmp> as wrapper to bypass browser parsing
-                NOTE: <xmp> is depricated, but still supported in most browsers
+                NOTE: <xmp> is deprecated, but still supported in most browsers
             -->
             <textarea>
-                This is footer. Time now is exactly {$timeNow}
+                This is the footer. The time now is exactly {$timeNow}
                 <br /><br />
             </textarea>
         </footer>

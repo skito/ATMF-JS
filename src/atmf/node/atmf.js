@@ -2,9 +2,11 @@ import * as fs from 'fs'
 import ATMFEngine from '../engine/engine.js'
 import DateExtension from '../engine/ext/date.js'
 import Strings from '../engine/ext/strings.js'
+import MathOperations from '../engine/ext/math.js'
 
 DateExtension.Register(ATMFEngine);
 Strings.Register(ATMFEngine);
+MathOperations.Register(ATMFEngine);
 
 
 ATMFEngine.prototype.GetTemplate = function (name) {
@@ -20,7 +22,7 @@ ATMFEngine.prototype.DiscoverTemplate = function (name) {
     for (const ext of this._templateDiscoveryExt) {
         var filePath = this._templateDiscoveryPath + '/' + name + '.' + ext;
         if (fs.existsSync(filePath)) {
-            this.SetTemplate(name, fs.readFileSync(filePath));
+            this.SetTemplate(name, fs.readFileSync(filePath, 'utf8'));
             return true;
         }
         else console.warn("ATMF warning: Template " + filePath + ' does not exists!');
@@ -44,11 +46,25 @@ ATMFEngine.prototype.ResolveCultureResource = function (keyname) {
         else keypath += divider + namespace;
         divider = '/';
     }
-    path += '/' + keypath;
+    path += '/' + keypath + '.json';
+
+    // Every missing translation looks for its file, e.g. {@page.note ?? "-"} in a long list, but only a new or changed file is read
+    var file = null;
+    try {
+        file = fs.statSync(path, { throwIfNoEntry: false });
+    }
+    catch (error) { } // No file can have such a name, e.g. for a very long culture from the address of the page
+    const version = path + ' ' + file?.mtimeMs + ' ' + file?.size;
+    if (!file || this._resolvedCultureNS.includes(version)) return {};
+
+    this._resolvedCultureNS.push(version);
 
     var translations = {};
-    if (fs.existsSync(path + '.json')) {
-        translations = JSON.parse(fs.readFileSync(path + '.json'));
+    try {
+        translations = JSON.parse(fs.readFileSync(path, 'utf8').replace(/^\uFEFF/, '')); // Some editors write this mark at the start
+    }
+    catch (error) {
+        console.warn("ATMF warning: Can't read " + path + '. ' + error.message);
     }
 
     var cultureResources = {};
@@ -61,31 +77,27 @@ ATMFEngine.prototype.ResolveCultureResource = function (keyname) {
     return cultureResources;
 };
 
-ATMFEngine.prototype.Rend = function () {
-    var output = this.GetTemplate('master') ?? this.GetTemplate('page');
-    if (!output) {
-        console.warn('ATMF master or page template must be set!');
-        return '';
-    }
-
-    var redundancy = 0;
-    output = '' + output;
-    while (
-        output.substr_count('{$') > output.substr_count('\\{$') ||
-        output.substr_count('{@') > output.substr_count('\\{@') ||
-        output.substr_count('{#') > output.substr_count('\\{#') ||
-        output.substr_count('{/') > output.substr_count('\\{/')) {
-        if (redundancy > this.redundancyLimit) {
-            console.warn('ATMF Warning: Template redundancy limit has reached!');
+// Renders the given markup or the master template, if there is no markup
+const RendMarkup = ATMFEngine.prototype.Rend;
+ATMFEngine.prototype.Rend = function (src) {
+    if (typeof src == 'undefined') {
+        src = this.GetTemplate('master') || this.GetTemplate('page');
+        if (!src) {
+            console.warn('ATMF master or page template must be set!');
             return '';
         }
-
-        output = this.ParseMarkup(output);
-        redundancy++;
     }
 
-    // Replace escaped tags
-    return output.replaceAll('\\{$', '{$').replaceAll('\\{@', '{@').replaceAll('\\{#', '{#').replaceAll('\\{/', '{/');
+    // The files in {#use} are for one page. The next one may be for another visitor.
+    const { _aliases } = this;
+    const isPage = this._scopes.length == 0; // Extensions may call Rend() too
+    if (isPage) this._aliases = new Map(_aliases);
+    try {
+        return RendMarkup.call(this, src);
+    }
+    finally {
+        if (isPage) this._aliases = _aliases;
+    }
 };
 
 
@@ -127,8 +139,13 @@ else console.warn('Global name "__escape" for ATMF escape function is already oc
     return arr;
 };*/
 
+// Not used any more, but the sites may use them
 String.prototype.substr_count = function (search) {
     return this.split(search).length - 1;
+};
+String.prototype.trimChars = function (charlist) {
+    if (typeof charlist != 'string') return this.trim();
+    return this.replace(new RegExp('^[' + charlist + ']+'), '').replace(new RegExp('[' + charlist + ']+$'), '');
 };
 
 export { ATMFEngine, ATMF as default };

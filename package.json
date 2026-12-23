@@ -1,0 +1,60 @@
+{
+  "name": "atmf-js",
+  "version": "1.1.0",
+  "description": "Localized templates for the browser, React and NodeJS. Javascript support for ATMF (Advanced-Template-Markup-Format).",
+  "keywords": [
+    "atmf",
+    "i18n",
+    "localization",
+    "translations",
+    "template-engine",
+    "templates",
+    "react",
+    "data-binding"
+  ],
+  "homepage": "https://github.com/skito/ATMF-JS",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/skito/ATMF-JS.git"
+  },
+  "bugs": "https://github.com/skito/ATMF-JS/issues",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/atmf/engine/engine.js",
+    "./browser": "./src/atmf/browser/browser.js",
+    "./node": "./src/atmf/node/atmf.js",
+    "./react": {
+      "types": "./src/atmf/react/index.d.ts",
+      "default": "./src/atmf/react/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "react": [
+        "./src/atmf/react/index.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "src",
+    "README*.md"
+  ],
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\""
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

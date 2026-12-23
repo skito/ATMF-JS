@@ -3,3 +3,6 @@
 .vs/VSWorkspaceState.json
 .vs/VSWorkspaceState.json
 .vs/slnx.sqlite
+.DS_Store
+node_modules
+dist

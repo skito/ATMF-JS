@@ -79,5 +79,7 @@ __('$authors', authors);
 
 
 // Rend and export
-var source = ATMF.Rend();
-export { source as default };
+export default function (culture) {
+    ATMF.SetCulture(culture);
+    return ATMF.Rend();
+}

@@ -1,11 +1,17 @@
+import ATMFVariables from '../core/variables.js'
+
+// All arguments as a single text. There may be conditions between them, e.g. {/upper Tea {#if $isNew} new {#end}}
+const JoinText = (args, sender) => {
+    const text = args.map(arg => ATMFVariables.ToString(arg)).join('');
+    return sender?._ResolveBlocks(text) ?? text;
+};
+
 class StrUppercase {
 
     constructor() {}
 
-    Get(args) {
-
-        var str = '';
-        for (arg of args) str += arg;
+    Get(args, sender) {
+        const str = JoinText(args, sender);
         return str.toUpperCase();
     }
 
@@ -22,10 +28,8 @@ class StrLowercase {
 
     constructor() { }
 
-    Get(args) {
-
-        var str = '';
-        for (arg of args) str += arg;
+    Get(args, sender) {
+        const str = JoinText(args, sender);
         return str.toLowerCase();
     }
 
@@ -43,9 +47,8 @@ class StrUcfirst {
 
     constructor() { }
 
-    Get(args) {
-        var str = '';
-        for (const arg of args) str += arg;
+    Get(args, sender) {
+        const str = JoinText(args, sender);
 
         if (str != '') {
             const firstChar = str.substr(0, 1);
@@ -68,15 +71,13 @@ class StrLcfirst {
 
     constructor() { }
 
-    Get(args) {
-
-        var str = '';
-        for (arg of args) str += arg;
+    Get(args, sender) {
+        const str = JoinText(args, sender);
 
         if (str != '') {
-            const firstChar = str.toLowerCase(0, 1);
+            const firstChar = str.substr(0, 1);
             const then = str.substr(1);
-            return firstChar.toUpperCase() + then;
+            return firstChar.toLowerCase() + then;
         }
         else return '';
     }
