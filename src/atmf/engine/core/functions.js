@@ -8,6 +8,7 @@ class ATMFFunctions {
 
     constructor() {}
     static ProcessTag(sender, tagName, args) {
+        const { show, hide, each, end } = sender._marks;
         switch (tagName) {
             case '#template':
                 const [name, label] = [args[0], args[1]].map(arg => sender._RemoveScopes(String(arg || '')));
@@ -33,9 +34,9 @@ class ATMFFunctions {
                 return sender._AddScope(template);
             case '#label':
                 var hidden = args[1] || '';
-                return hidden != 'hidden' ? '<%:block_start%><%:show%>' : '<%:block_start%><%:hide%>';
+                return hidden != 'hidden' ? show : hide;
             case '#endlabel':
-                return '<%:block_end%>';
+                return end;
             case '#use':
                 const path = args[0] || '';
                 const operator = args[1] || 'as';
@@ -50,22 +51,22 @@ class ATMFFunctions {
             case '#if':
                 const result = ATMFFunctions.#EvaluateCondition(sender, args);
                 sender._conditions.push(result === false);
-                return result ? '<%:block_start%><%:show%>' : '<%:block_start%><%:hide%>';
+                return result ? show : hide;
             case '#elseif':
                 // Shown only if none of the previous ones is shown and its own condition is true
                 const { _conditions } = sender;
                 const isShown = _conditions.at(-1) === true && ATMFFunctions.#EvaluateCondition(sender, args);
                 if (isShown !== false) _conditions[_conditions.length - 1] = false;
-                return isShown ? '<%:block_end%><%:block_start%><%:show%>' : '<%:block_end%><%:block_start%><%:hide%>';
+                return end + (isShown ? show : hide);
             case '#endif':
             case '#end':
                 sender._conditions.pop();
-                return '<%:block_end%>';
+                return end;
             case '#else':
                 // The condition doesn't matter there
                 if (args[0] === 'if') console.error('ATMF Error: Wrong #else syntax! Use {#elseif} for another condition');
 
-                return sender._conditions.at(-1) === true ? '<%:block_end%><%:block_start%><%:show%>' : '<%:block_end%><%:block_start%><%:hide%>';
+                return end + (sender._conditions.at(-1) === true ? show : hide);
             case '#each':
                 sender._conditions.push(false); // Hollow push, it will be removed at #end match
                 const names = args.map(arg => ATMFVariables.ToString(arg));
@@ -75,16 +76,16 @@ class ATMFFunctions {
                     const item = operator == 'as' ? names[2] : names[0];
                     if (collection.length < 2 || item.length < 2) {
                         console.error('ATMF Error: Wrong #each syntax!');
-                        return '<%:block_start%><%:hide%>';
+                        return hide;
                     }
 
                     // The rows are parsed after the other tags, but they still belong to the same template
-                    const scope = sender._scope > 0 ? '<%:scope:' + sender._scope + '%>' : '';
-                    return '<%:block_start%><%:each%><%:' + ATMFTag.EscapeWord(collection.substr(1)) + ':' + ATMFTag.EscapeWord(item.substr(1)) + '%>' + scope;
+                    const scope = sender._scope > 0 ? sender._marks.GetScope(sender._scope) : '';
+                    return each + '<%:' + ATMFTag.EscapeWord(collection.substr(1)) + ':' + ATMFTag.EscapeWord(item.substr(1)) + '%>' + scope;
                 }
                 else {
                     console.error('ATMF Error: Wrong #each syntax!');
-                    return '<%:block_start%><%:hide%>'; // Until {#end}
+                    return hide; // Until {#end}
                 }
         }
         return '';

@@ -181,6 +181,11 @@ class ATMFEngine extends Engine {
         return super.ParseMarkup(HideColons(str));
     }
 
+    // Always the same, because Next.js doesn't allow random values in every page. No value can look like a mark here, see _Protect().
+    _CreateMarks() {
+        return this._marks ?? super._CreateMarks('<%:');
+    }
+
     // A missing translation is reported, unless there's a default after it
     _BuildOutput(tag, hasDefault = false) {
         if (tag.defaults.length == 0) return this._BuildMarkup(tag, hasDefault);

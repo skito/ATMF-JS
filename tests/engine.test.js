@@ -1107,6 +1107,89 @@ describe('Stability', () => {
         assert.equal(rendEscaped('{$html}', '<%:BLOCK_START%><%= 5 %>{$yes}'), '&lt;%:BLOCK_START%><%= 5 %>&lcub;$yes&rcub;');
     });
 
+    describe('a value which looks like a mark of the engine is only a text', () => {
+        const [end, start, show, each] = ['x<%:block_end%>', 'x<%:block_start%>', '<%:block_end%><%:block_start%><%:show%>', '<%:block_start%><%:each%><%:list:i%>{$i}<%:block_end%>'];
+        const rendValue = (markup, vars, templates) => {
+            const atmf = create({ yes: 1, list: ['SECRET'], ...vars }, templates);
+            Object.assign(atmf._cachedTranslations, { 'page.joined': '$0$1', 'page.hidden': '[{#if $no}$0 SECRET{#end}]', 'header.title': 'Header', 'footer.title': 'Footer' });
+            return atmf.Rend(markup);
+        };
+        const checkValue = (name, expected, markup, vars) => test(name, () => assert.equal(rendValue(markup, vars), expected));
+
+        for (const mark of [end, show]) {
+            checkValue(`in a hidden block: ${mark}`, 'public', '{#if $no}{$value} SECRET{#else}public{#end}', { value: mark });
+            checkValue(`in a hidden label: ${mark}`, '', '{#label card hidden}{$value} SECRET{#endlabel}', { value: mark });
+            checkValue(`in a hidden translation: ${mark}`, '[]', '{@page.hidden $value}', { value: mark });
+            checkValue(`in a list, a default and an argument: ${mark}`, '|||', '{#if $no}{$list} SECRET{#end}|{#if $no}{$nick ?? $value} SECRET{#end}|{#if $no}{@page.hello $value}{/lower $value} SECRET{#end}|', { value: mark, list: [mark] });
+            checkValue(`in a row: ${mark}`, '[]', '{#each $list as $item}[{#if $no}{$item} SECRET{#end}]{#end}', { list: [mark] });
+        }
+
+        // The rest of the page is still there
+        checkValue('start', `${start} rest`, '{$value} rest', { value: start });
+        checkValue('start in a visible block', `${start} rest|`, '{#if $yes}{$value} rest{#end}|', { value: start });
+        checkValue('start of a hidden block', '<%:block_start%><%:hide%>visible|', '{$value}{#if $yes}visible{#end}|', { value: '<%:block_start%><%:hide%>' });
+        checkValue('a whole loop', '<%:block_start%><%:each%><%:list:i%><%:block_end%>', '{$value}', { value: each });
+
+        // Not a mark, until they are next to each other. Such ones aren't escaped by __escape().
+        checkValue('in two values', '', '{#if $no}{$first}{$last} SECRET{#end}', { first: 'x<', last: '%:block_end%>' });
+        checkValue('in two values of one tag', '', '{#if $no}{$first $last} SECRET{#end}', { first: 'x<%:blo', last: 'ck_end%>' });
+        checkValue('in two arguments', `${start} rest`, '{@page.joined $first $last} rest', { first: 'x<', last: '%:block_start%>' });
+
+        test('from an extension', () => {
+            ATMFEngine.extensions.Register('test-mark', { Get: () => end, Set: () => false });
+            assert.equal(rendValue('{#if $no}{/test-mark} SECRET{#end}{/test-mark}|'), end + '|');
+        });
+
+        test('a template with other files', () => {
+            const templates = { header: '{#use @header}{@title}', footer: '{#use @footer}{$value}{#template title}', title: '{@title}' };
+            assert.equal(rendValue('{#template header}{#template footer}', { value: '<%:scope:1%>' }, templates), 'Header<%:scope:1%>Footer');
+        });
+
+        test('every page has other marks', () => {
+            const atmf = create({ value: 'x' });
+            const prefixes = [atmf, atmf, create()].map(atmf => {
+                atmf.Rend('{$value}');
+                return atmf._marks.prefix;
+            });
+            assert.equal(new Set(prefixes).size, 3);
+            for (const prefix of prefixes) assert.match(prefix, /^<%:[a-z]{16}:$/);
+
+            // The letters aren't printed, also when the page has a mistake
+            const output = atmf.Rend('a{#end}b{#else}c{#end}{$value "C:\\"}{#if $value}d{#end}{#end}');
+            assert.equal(output, 'a<%:block_end%>b<%:block_end%>xC:\\d<%:block_end%>');
+        });
+
+        test('without random values from the browser', t => {
+            const { crypto } = globalThis;
+            t.after(() => Object.defineProperty(globalThis, 'crypto', { value: crypto, configurable: true, writable: true }));
+            for (const value of [undefined, {}, { getRandomValues: () => {} }, { getRandomValues: () => { throw new Error('Not allowed'); } }]) {
+                Object.defineProperty(globalThis, 'crypto', { value, configurable: true, writable: true });
+                const atmf = create({ value: end });
+                assert.match(atmf._marks.prefix, /^<%:[a-z]{16}:$/);
+                assert.equal(atmf.Rend('{#if $no}{$value} SECRET{#else}public{#end}'), 'public');
+            }
+        });
+    });
+
+    test('conditions in the arguments of an extension', () => {
+        const extensions = {
+            'test-box': (args, sender) => sender.Rend('<b>' + args.join('') + '</b>'),
+            'test-name': (args, sender) => sender.Rend('<b>{$name}' + args.join('') + '</b>'),
+            'test-mistake': (args, sender) => sender.Rend('{#if $name}' + args.join('') + '{#end}'),
+            'test-same': args => args.join(''),
+            'test-digits': args => args.join('').replace(/\D/g, '')
+        };
+        for (const name in extensions) ATMFEngine.extensions.Register(name, { Get: extensions[name], Set: () => false });
+
+        const vars = { name: 'Ann', phone: '0888 123', yes: 1 };
+        for (const [name, before, after] of [['test-box', '<b>', '</b>'], ['test-name', '<b>Ann', '</b>'], ['test-mistake', '', ''], ['test-same', '', '']]) {
+            assert.equal(rend(`{/${name} Tea {#if $no} SECRET {#end}}`, vars), `${before}Tea${after}`, name);
+            assert.equal(rend(`{/${name} Tea {#if $yes} new {#else} old {#end}}|`, vars), `${before}Teanew${after}|`, name);
+            assert.equal(rend(`{#if $no}{/${name} Tea {#if $yes} new {#end}} SECRET{#end}|`, vars), '|', name);
+        }
+        assert.equal(rend('{/test-digits {#if $phone} $phone {#end}}', vars), '0888123');
+    });
+
     test('__escape() accepts every value', () => {
         const atmf = create();
         assert.deepEqual([null, undefined, false, NaN, 0, 5, ['{', '}'], 'C:\\'].map(value => atmf.__escape(value)), ['', '', '', '', '0', '5', '&lcub;,&rcub;', 'C:\\']);
@@ -1199,7 +1282,7 @@ describe('Stability', () => {
     test('a mark of the engine inside a value does not block the page', () => {
         const templates = { page: '<main>{#template form}</main>', form: '{#use @form as f}<h1>{@f.title}</h1>{@page.missing}' };
         for (const mark of ['<%:scope:0%>', '<%:scope:1%>', '<%:scope:99%>'])
-            assert.equal(rend('{$comment}{#template page}', { comment: mark }, templates), '<main><h1></h1></main>');
+            assert.equal(rend('{$comment}{#template page}', { comment: mark }, templates), mark + '<main><h1></h1></main>');
     });
 
     test('instances are independent', () => {

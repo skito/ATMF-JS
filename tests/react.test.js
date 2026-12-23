@@ -1599,6 +1599,13 @@ describe('Extensions', () => {
         assert.equal(read('{/test-text {/upper "a " {#if $secret} $value {#end}}}'), `[A ${value.toUpperCase()}]`);
     });
 
+    test('no random values, because Next.js does not allow them in every page', t => {
+        const fail = () => { throw new Error('random'); };
+        t.mock.method(Math, 'random', fail);
+        t.mock.method(globalThis.crypto, 'getRandomValues', fail);
+        assert.equal(new ATMFEngine({ vars: { name: 'Ann' } }).Rend('{#if $name}{$name}{#end}'), 'Ann');
+    });
+
     test('which read variables are followed too', async () => {
         ATMFEngine.extensions.Register('test-discount', ([amount], sender) => amount - sender.__('$discount'));
         const { engine, container } = await render(h(Template, { markup: '{/test-discount 10}' }), { vars: { discount: 1 } });
