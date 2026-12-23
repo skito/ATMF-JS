@@ -1,5 +1,6 @@
 // Import Engine
 import ATMFEngine from '../engine/engine.js'
+import ATMFPlurals from '../engine/core/plurals.js'
 import { ATMFTag } from '../engine/core/tag.js'
 import DateExtension from '../engine/ext/date.js'
 import Strings from '../engine/ext/strings.js'
@@ -541,7 +542,7 @@ ATMFEngine.prototype._RequestCultureFile = function (path, file) {
             if (!isWaiting) return; // It's lost again, so nothing changes
         }
 
-        for (const key in response) file.resources[file.name.substr(1) + '.' + key] = response[key];
+        for (const key in response) file.resources[file.name.substr(1) + '.' + key] = ATMFPlurals.SetCulture(response[key], file.culture);
         for (const translations of [this, ...this._otherTranslations || []]) {
             const { _place, _resolvedCultureNS } = translations;
             const isListed = _resolvedCultureNS.includes(path);

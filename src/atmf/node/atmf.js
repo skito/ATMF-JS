@@ -1,5 +1,6 @@
 import * as fs from 'fs'
 import ATMFEngine from '../engine/engine.js'
+import ATMFPlurals from '../engine/core/plurals.js'
 import DateExtension from '../engine/ext/date.js'
 import Strings from '../engine/ext/strings.js'
 import MathOperations from '../engine/ext/math.js'
@@ -71,7 +72,7 @@ ATMFEngine.prototype.ResolveCultureResource = function (keyname) {
     for (var key in translations)
     {
         var translation = translations[key];
-        cultureResources[keypath + '.' + key] = translation;
+        cultureResources[keypath + '.' + key] = ATMFPlurals.SetCulture(translation, this.GetCulture());
     }
 
     return cultureResources;

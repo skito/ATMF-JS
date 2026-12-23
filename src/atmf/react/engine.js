@@ -1,5 +1,6 @@
 import Engine from '../engine/engine.js'
 import ATMFCulture from '../engine/core/culture.js'
+import ATMFPlurals from '../engine/core/plurals.js'
 import ATMFVariables from '../engine/core/variables.js'
 import { ATMFTag } from '../engine/core/tag.js'
 import DateExtension from '../engine/ext/date.js'
@@ -38,6 +39,7 @@ const StopScripts = html => html
 // The colon may also be right after a value, e.g. {$type}:{$link} or "$0:$1" in a translation
 const HideColons = text => {
     if (Array.isArray(text)) return text.map(HideColons);
+    if (ATMFPlurals.IsPlural(text)) return Object.fromEntries(Object.entries(text).map(([form, text]) => [form, HideColons(text)]));
     return typeof text == 'string' ? text.replace(/(["}]|\$\d+):/g, '$1\uFDDD') : text;
 };
 
@@ -530,9 +532,10 @@ class ATMFEngine extends Engine {
 
                 for (const key in file.content) {
                     const text = HideColons(file.content[key]);
-                    this._cachedTranslations[name.substr(1) + '.' + key] = text;
-                    if (IsData(text) && !Array.isArray(text))
-                        this._Report('warn', `"${key}" in ${name} (${culture}) must be a text. Nested keys are written as "${key}.${Object.keys(text)[0]}"`);
+                    this._cachedTranslations[name.substr(1) + '.' + key] = ATMFPlurals.SetCulture(text, culture);
+                    if (IsData(text) && !Array.isArray(text) && !ATMFPlurals.IsPlural(text))
+                        this._Report('warn', `"${key}" in ${name} (${culture}) must be a text. Nested keys are written as "${key}.${Object.keys(text)[0]}". `
+                            + 'Plurals have only the forms zero, one, two, few, many and other, and always "other" or "many"');
                 }
             }
     }
@@ -605,7 +608,8 @@ class ATMFEngine extends Engine {
                 if (name == '') return this._currentCulture;
                 if (name.includes('.')) {
                     const text = this._cachedTranslations[name] ?? (this._IsLoading('@' + name.split('.')[0], true) ? LOADING : undefined);
-                    return Array.isArray(text) ? text.join('\n') : text; // It's a new list after every loaded file
+                    const isPlural = Array.isArray(text) || ATMFPlurals.IsPlural(text);
+                    return isPlural ? [ATMFPlurals.GetCulture(text), ...Object.entries(text)].join('\n') : text; // It's a new list after every loaded file
                 }
                 if (this._IsLoading(tagName)) return LOADING;
                 return this._GetFileIds(tagName).map(id => this._files.get(id)).map(file => file?.version ?? file?.failed).join();
@@ -665,7 +669,11 @@ const ReadResponse = async content => {
 };
 const ReadTranslations = content => {
     if (typeof content == 'string') content = JSON.parse(content);
-    if (IsData(content?.default) && !Array.isArray(content.default)) content = content.default;
+
+    // A module repeats the keys of its "default", but in a file this may also be the name of a plural
+    const isPlural = ATMFPlurals.IsPlural(content?.default)
+        && Object.keys(content).some(key => !['default', '__esModule'].includes(key) && !(key in content.default));
+    if (IsData(content?.default) && !Array.isArray(content.default) && !isPlural) content = content.default;
     if (typeof content != 'object') throw new Error('It must be a JSON object');
     return content;
 };

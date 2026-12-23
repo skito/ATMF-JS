@@ -3,8 +3,19 @@ import type { AllHTMLAttributes, ComponentProps, ElementType, ReactElement, Reac
 /** Something that can be loaded: a namespace, e.g. '@page', or a template, e.g. '#template header' */
 export type ATMFFile = `@${string}` | `#template ${string}`;
 
-/** The texts of one language file. An array holds the plural and the singular form. */
-export type ATMFTranslations = Record<string, string | string[]>;
+/** The forms of a text for different numbers, e.g. { one: '$0 file', other: '$0 files' }. "other" or "many" is always needed. */
+export interface ATMFPluralForms {
+    /** For 0, in every language. In Latvian it's also for 10, 11, 20... */
+    zero?: string | undefined;
+    one?: string | undefined;
+    two?: string | undefined;
+    few?: string | undefined;
+    many?: string | undefined;
+    other?: string | undefined;
+}
+
+/** The texts of one language file. A list has two forms: for many and for one. */
+export type ATMFTranslations = Record<string, string | string[] | ATMFPluralForms>;
 
 export interface ATMFSelector {
     /** A translation. The values replace $0, $1... It's null when the translation is missing, so ?? 'Default' works. */

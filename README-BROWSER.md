@@ -151,7 +151,38 @@ The translations are in the ``demos/common/culture/`` folder.
     "stock": "{#if $0 > 5}In stock{#elseif $0 > 0}Only $0 left{#else}Sold out{#end}"
 }
 ```
-``$0``, ``$1``... are the values after the name. For plurals write a list: the first text is for many, the second one is for a single item. All tags of the templates can be used in the translations too.
+``$0``, ``$1``... are the values after the name. All tags of the templates can be used in the translations too.
+
+__Plurals__
+
+Write a list: the first text is for many, the second one is for a single item. Many languages need more than two. Then give the forms by name, and the right one is chosen by the rules of the language. With this file in the folder ``pl-PL``, ``{@page.files 22}`` is ``22 pliki``:
+```json
+{
+    "files": {
+        "one": "$0 plik",
+        "few": "$0 pliki",
+        "many": "$0 plików"
+    }
+}
+```
+
+| Languages | Forms |
+|---|---|
+| English, German, Bulgarian, Greek, Spanish, Italian, French | ``one``, ``other`` |
+| Polish, Russian, Ukrainian | ``one``, ``few``, ``many`` |
+| Czech, Slovak, Romanian, Serbian, Croatian, Lithuanian | ``one``, ``few``, ``other`` |
+| Slovenian | ``one``, ``two``, ``few``, ``other`` |
+| Arabic | ``zero``, ``one``, ``two``, ``few``, ``many``, ``other`` |
+| Chinese, Japanese, Korean | ``other`` |
+
+The language is the first part of the culture, e.g. ``pl`` in ``pl-PL``. The other languages, and the forms for numbers such as 1.5, are in [the list of Unicode](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html).
+
+- Write ``$0`` in ``one`` too. It's not only for 1: in Russian it's also for 21 and 31, in French also for 0.
+- The first value chooses the form, so give the number first and not formatted. To show ``1,000`` give both, ``{@page.files 1000 "1,000"}``, and write ``$1`` in the text.
+- ``other`` is shown when the right form is missing, then ``many``. One of the two is always needed, and names which aren't in the table don't work.
+- ``zero`` can be added in every language for a special text, e.g. ``"zero": "No files"``. Only in Latvian it's also for 10, 11, 20 and more, so write ``$0`` there.
+- Without a number the text is ``one``, the same as in a list.
+- The lists work in every language as before. In English ``["$0 items", "One item"]`` is the same as ``{ "one": "One item", "other": "$0 items" }``.
 
 __Functions - #each #if #elseif #else #end__
 ```html

@@ -301,23 +301,68 @@ __('@shop/cart.stock', 3)          // Only 3 left
 ```
 
 - ``$0``, ``$1``... are the values you give after the name.
-- For plurals write a list. The first text is for many, the second one is for a single item. The second one is also shown when there's no number yet, so give the variable a first value, e.g. ``0``.
-- Every key has a text. Write ``"form.name": "..."``, but not ``"form": { "name": "..." }``.
+- Every key has a text or [the forms of a plural](#plurals). Write ``"form.name": "..."``, but not ``"form": { "name": "..." }``.
 - Variables, conditions, default values, extensions and other translations can be used inside the text, the same way as in the [templates](#templates).
 
-__HTML in a translation__ is shown with ``Template``. React shows it as text otherwise.
+### Plurals
+Write a list of two texts. The first one is for many, the second one is for a single item. The second one is also shown when there's no number yet, so give the variable a first value, e.g. ``0``.
+```json
+{
+    "items": ["$0 items", "One item"]
+}
+```
+
+Many languages need more than two. Then give the forms by name, and the right one is chosen by the rules of the language. This is ``/culture/pl-PL/page.json``:
+```json
+{
+    "files": {
+        "one": "$0 plik",
+        "few": "$0 pliki",
+        "many": "$0 plików"
+    }
+}
+```
+```jsx
+__('@page.files', 1)    // 1 plik
+__('@page.files', 22)   // 22 pliki
+__('@page.files', 25)   // 25 plików
+```
+
+| Languages | Forms |
+|---|---|
+| English, German, Bulgarian, Greek, Spanish, Italian, French | ``one``, ``other`` |
+| Polish, Russian, Ukrainian | ``one``, ``few``, ``many`` |
+| Czech, Slovak, Romanian, Serbian, Croatian, Lithuanian | ``one``, ``few``, ``other`` |
+| Slovenian | ``one``, ``two``, ``few``, ``other`` |
+| Arabic | ``zero``, ``one``, ``two``, ``few``, ``many``, ``other`` |
+| Chinese, Japanese, Korean | ``other`` |
+
+The language is the first part of the culture, e.g. ``pl`` in ``pl-PL``. The other languages, and the forms for numbers such as 1.5, are in [the list of Unicode](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html).
+
+- Write ``$0`` in ``one`` too. It's not only for 1: in Russian it's also for 21 and 31, in French also for 0.
+- The first value chooses the form, so give the number first and not formatted. To show ``1,000`` give both, ``__('@page.files', 1000, '1,000')``, and write ``$1`` in the text.
+- ``other`` is shown when the right form is missing, then ``many``. One of the two is always needed, and names which aren't in the table don't work.
+- ``zero`` can be added in every language for a special text, e.g. ``"zero": "No files"``. Only in Latvian it's also for 10, 11, 20 and more, so write ``$0`` there.
+- Without a number the text is ``one``, the same as in a list.
+- The lists work in every language as before. In English ``["$0 items", "One item"]`` is the same as ``{ "one": "One item", "other": "$0 items" }``.
+- A text from the [fallback culture](#fallback-culture) uses the rules of its own language.
+
+### HTML in a Translation
+It is shown with ``Template``. React shows it as text otherwise.
 ```jsx
 <Template markup="{@shop/cart.terms}" />
 <Template markup="{@shop/cart.hello $name $count}" vars={{ name, count }} as="p" />
 ```
 
-__Missing translations__ are ``null``, so you can give a default text. The console tells you what is missing.
+### Missing Translations
+They are ``null``, so you can give a default text. The console tells you what is missing.
 ```jsx
 <h1>{__('@page.title') ?? 'My shop'}</h1>
 ```
 In a template write ``{@page.title ?? "My shop"}``. The default text never appears while the file is still loading.
 
-__Fallback culture__ is used for everything that isn't translated yet. Set it before the first render, e.g. in ``src/main.jsx``.
+### Fallback Culture
+It is used for everything that isn't translated yet. Set it before the first render, e.g. in ``src/main.jsx``.
 ```javascript
 import { ATMF } from 'atmf-js/react';
 

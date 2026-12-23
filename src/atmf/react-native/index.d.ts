@@ -4,7 +4,8 @@ import type { ATMFFile, ATMFLoadingView, ATMFView } from '../react/index.js';
 
 export { ATMF, ATMFEngine, ATMFProvider, trustedHTML } from '../react/index.js';
 export type {
-    ATMFExtension, ATMFExtensionObject, ATMFFile, ATMFFiles, ATMFFolder, ATMFOptions, ATMFSelector, ATMFSet, ATMFTranslations, TrustedHTML
+    ATMFExtension, ATMFExtensionObject, ATMFFile, ATMFFiles, ATMFFolder, ATMFOptions, ATMFPluralForms, ATMFSelector, ATMFSet,
+    ATMFTranslations, TrustedHTML
 } from '../react/index.js';
 
 export interface ATMFNativeInputProps {

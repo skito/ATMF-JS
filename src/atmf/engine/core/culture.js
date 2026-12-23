@@ -1,4 +1,5 @@
 import ATMFVariables from "./variables.js";
+import ATMFPlurals from "./plurals.js";
 import { ATMFTag } from "./tag.js";
 
 class ATMFCulture {
@@ -45,6 +46,10 @@ class ATMFCulture {
         if (Array.isArray(resource)) {
             const plural = typeof args[0] != 'undefined' && IsNumeric(args[0]) && args[0] != 1;
             translation = !plural && typeof resource[1] != 'undefined' ? resource[1] : resource[0];
+        }
+        else if (ATMFPlurals.IsPlural(resource)) {
+            const number = IsNumeric(args[0]) ? Number(args[0]) : null;
+            translation = ATMFPlurals.Select(resource, number, sender.GetCulture());
         }
         else translation = resource;
 

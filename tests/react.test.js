@@ -530,6 +530,108 @@ describe('Translations', () => {
         const engine = new ATMFEngine({ translations: { page: { form: { title: 'Form' }, 'menu.title': 'Menu' } } });
         assert.equal(engine.__('@page.menu.title'), 'Menu');
         expectMessages(/"form" in @page \(en-US\) must be a text\. Nested keys are written as "form\.title"/);
+
+        new ATMFEngine({ translations: { page: { items: { one: 'a', fwe: 'b', other: 'c' }, days: { one: 'a', few: 'b' }, menu: { other: { title: 'c' } } } } });
+        expectMessages(/"items" in @page .+ Plurals have only the forms zero, one, two, few, many and other/, /"days" in @page .+ and always "other" or "many"/,
+            /"menu" in @page .+ Nested keys are written as "menu\.other"/);
+    });
+
+    describe('Plurals', () => {
+        const english = { items: { one: '$0 item', other: '$0 items' }, days: { one: 'a day', other: '$0 days' }, old: ['$0 many', 'one'] };
+        const polish = { items: { one: '$0 plik', few: '$0 pliki', many: '$0 plików' } };
+        const App = () => {
+            const { __, set } = useATMF();
+            return h('button', { onClick: () => set('$count', count => count + 1) }, [__('@page.items', __('$count')), __('@page.days', __('$count')), __('@page.old', __('$count'))].join(),
+                h(Template, { markup: ' <b>{@page.items $count}</b>' }));
+        };
+
+        test('follow the number and the culture', async () => {
+            files['/culture/en-US/page.json'] = english;
+            files['/culture/pl-PL/page.json'] = polish;
+            const { engine, container, find } = await render(h(App), { culture: 'pl-PL', fallbackCulture: 'en-US', vars: { count: 1 } });
+            await respond();
+            assert.equal(container.textContent, '1 plik,a day,one 1 plik');
+            await click(find('button'));
+            assert.equal(container.textContent, '2 pliki,2 days,2 many 2 pliki');
+            await act(() => engine.Set('$count', 25));
+            assert.equal(container.textContent, '25 plików,25 days,25 many 25 plików');
+            await act(() => { engine.SetCulture('en-US'); });
+            await respond();
+            assert.equal(container.textContent, '25 items,25 days,25 many 25 items');
+        });
+
+        test('a text of the fallback culture uses the rules of its own language', () => {
+            for (const culture of ['ja-JP', 'ru-RU', 'fr-FR']) {
+                const engine = new ATMFEngine({ culture, fallbackCulture: 'en-US', translations: { page: { title: '-' } } });
+                engine._SetTranslations('en-US', { page: english });
+                assert.equal([0, 1, 21].map(count => engine.__('@page.items', count)).join(), '0 items,1 item,21 items', culture);
+            }
+        });
+
+        test('one object for several cultures', async () => {
+            const engine = new ATMFEngine({ culture: 'fr-FR', fallbackCulture: 'en-US' });
+            engine.DiscoverCulture = () => english;
+            const { container } = await render(h(() => useATMF().__('@page.items', 0)), engine);
+            assert.equal(container.textContent, '0 item');
+            await act(() => engine.SetCulture('en-US'));
+            assert.equal(container.textContent, '0 items');
+            assert.deepEqual(english.items, { one: '$0 item', other: '$0 items' }, 'it is not changed');
+        });
+
+        test('the same forms replace the ones of a culture with other rules', async () => {
+            let isLost = true;
+            const engine = new ATMFEngine({ culture: 'pt-BR', fallbackCulture: 'pt-PT' });
+            engine.DiscoverCulture = async culture => {
+                if (isLost && culture == 'pt-BR') throw new TypeError('Failed to fetch');
+                return { files: { one: '$0 arquivo', other: '$0 arquivos' } };
+            };
+            const { container } = await render(h(() => useATMF().__('@page.files', 0)), engine);
+            await act(nextTask);
+            assert.equal(container.textContent, '0 arquivos');
+            expectMessages(/@page \(pt-BR\) is not loaded/);
+            isLost = false;
+            await act(() => engine.Preload('@page'));
+            assert.equal(container.textContent, '0 arquivo');
+        });
+
+        test('with the name "default"', async () => {
+            const plural = { one: '$0 error', other: '$0 errors' };
+            const read = async content => {
+                const engine = new ATMFEngine();
+                engine.DiscoverCulture = async () => content;
+                await engine.Preload('@page');
+                return ['@page.default', '@page.title', '@page.one'].map(name => engine.__(name, 2) ?? '-').join();
+            };
+            assert.equal(await read({ title: 'Title', default: plural }), '2 errors,Title,-');
+            assert.equal(await read(JSON.stringify({ title: 'Title', default: plural })), '2 errors,Title,-');
+            assert.equal(await read({ ...plural, default: plural }), '-,-,2 error', 'a module');
+            assert.equal(await read({ __esModule: true, default: plural }), '-,-,2 error', 'a module');
+            messages.length = 0; // The missing ones
+        });
+
+        test('a new file does not render the others again', async () => {
+            files['/culture/en-US/page.json'] = english;
+            files['/culture/en-US/late.json'] = { title: 'Late' };
+            let count = 0;
+            const Items = memo(() => { count++; return useATMF().__('@page.items', 2); });
+            const { engine, container } = await render(h(Items), {}, Fragment);
+            await respond();
+            assert.equal(container.textContent, '2 items');
+            const before = count;
+            engine.__('@late.title');
+            await respond();
+            assert.equal(engine.__('@late.title'), 'Late');
+            assert.equal(count, before);
+        });
+
+        test('the values are only data', async () => {
+            const translations = { page: { items: { one: '<a href="$1:$2">$0</a>', other: '<i title="$1">$0 {$secret}</i> $1' } } };
+            const { find, container } = await render(h(Template, { markup: '{@page.items $a $b $c}' }), { translations, vars: { a: 1, b: 'javascript', c: 'alert(1)', secret: 'S' } });
+            assert.match(find('a').getAttribute('href'), /^unsafe:/);
+            const other = await render(h(Template, { markup: '{@page.items $a $b}' }), { translations, vars: { a: 2, b: '"><b>{$secret}</b>', secret: 'S' } });
+            assert.equal(other.container.textContent, '2 S "><b>{$secret}</b>');
+            assert.equal(other.find('b'), null);
+        });
     });
 });
 

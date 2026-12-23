@@ -1441,6 +1441,31 @@ describe('Browser', () => {
             }
         });
 
+        test('plurals use the rules of the language in which they are written', async () => {
+            files['/culture/en-US/plurals.json'] = '{ "files": { "one": "a file", "other": "$0 files" }, "days": { "one": "a day", "other": "$0 days" }, "old": ["$0 many", "one"] }';
+            files['/culture/pl-PL/plurals.json'] = '{ "files": { "one": "$0 plik", "few": "$0 pliki", "many": "$0 plików" } }';
+            window.ATMF.ResolveCultureResource = function (keyname) {
+                const culture = this.GetCulture();
+                for (const name of new Set(['en-US', culture])) {
+                    this.SetCulture(name);
+                    resolve(keyname);
+                }
+            };
+            window.ATMF.SetCulture('pl-PL');
+            window.__('$count', 1);
+            const main = await show(paragraphs('{@plurals.files $count}', '{@plurals.days $count}', '{@plurals.old $count}'));
+            assert.deepEqual(read(main), ['1 plik', 'a day', 'one']);
+            window.__('$count', 22);
+            assert.deepEqual(read(main), ['22 pliki', '22 days', '22 many']);
+            window.__('$count', 5);
+            assert.deepEqual(read(main), ['5 plików', '5 days', '5 many']);
+            window.ATMF.SetCulture('ja-JP');
+            window.__('$count', 1);
+            window.ATMF.Rebuild();
+            await wait();
+            assert.deepEqual(read(main), ['a file', 'a day', 'one']);
+        });
+
         test('several folders', async () => {
             for (const order of orders.slice(1, 3)) {
                 const name = `folders-${order.join('')}`;

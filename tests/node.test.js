@@ -120,6 +120,34 @@ test('a culture which can not be a folder', () => {
     assert.equal(read(), '<h1>Books</h1>Books');
 });
 
+test('plurals use the rules of the language in which they are written', t => {
+    const folder = mkdtempSync(tmpdir() + '/atmf-');
+    t.after(() => rmSync(folder, { recursive: true }));
+    for (const culture of ['en-US', 'pl-PL']) mkdirSync(`${folder}/${culture}`);
+    writeFileSync(folder + '/en-US/page.json', '{ "files": { "one": "a file", "other": "$0 files" }, "days": { "one": "a day", "other": "$0 days" }, "old": ["$0 many", "one"] }');
+    writeFileSync(folder + '/pl-PL/page.json', '{ "files": { "one": "$0 plik", "few": "$0 pliki", "many": "$0 plików" } }');
+
+    // The missing translations are in English
+    const atmf = new ATMFEngine(false);
+    atmf.SetCultureDiscoveryPath(folder);
+    const { ResolveCultureResource } = atmf;
+    atmf.ResolveCultureResource = function (keyname) {
+        const culture = this.GetCulture();
+        const translations = ResolveCultureResource.call(this, keyname);
+        this.SetCulture('en-US');
+        const others = ResolveCultureResource.call(this, keyname);
+        this.SetCulture(culture);
+        return { ...others, ...translations };
+    };
+    const read = () => atmf.Rend('{@page.files 1} {@page.files 2} {@page.files 5}, {@page.days 1} {@page.days 5}, {@page.old 1} {@page.old 2}');
+    atmf.SetCulture('pl-PL');
+    assert.equal(read(), '1 plik 2 pliki 5 plików, a day 5 days, one 2 many');
+    atmf.SetCulture('ja-JP');
+    assert.equal(read(), 'a file 2 files 5 files, a day 5 days, one 2 many');
+    atmf.SetCulture('en-US');
+    assert.equal(read(), 'a file 2 files 5 files, a day 5 days, one 2 many');
+});
+
 test('own discovery which chooses the folder or the culture for every file', t => {
     const folder = mkdtempSync(tmpdir() + '/atmf-');
     t.after(() => rmSync(folder, { recursive: true }));

@@ -482,6 +482,102 @@ describe('Language resources', () => {
     });
 });
 
+describe('Plurals', () => {
+    // Every group begins with the name of the form and has numbers for it
+    const plurals = {
+        'en-US': 'one 1 -1 | other 0 2 11 21 1.5',
+        'bg-BG': 'one 1 | other 0 2 21',
+        'de-DE': 'one 1 | other 0 2 0.5',
+        'pl-PL': 'one 1 | few 2 3 4 22 34 102 | many 0 5 11 12 14 21 25 100 112 | other 1.5 0.2',
+        'ru-RU': 'one 1 21 101 | few 2 4 22 | many 0 5 11 12 14 20 111 | other 1.5',
+        'cs-CZ': 'one 1 | few 2 3 4 | many 1.5 | other 0 5 22',
+        'sr-Latn-RS': 'one 1 21 0.1 | few 2 24 1.2 | other 0 5 11 12',
+        'cnr-ME': 'one 21 | few 2 | other 5',
+        'lt-LT': 'one 1 21 | few 2 9 22 | many 1.5 | other 0 10 11 19 20',
+        'lv-LV': 'zero 0 10 11 19 20 111 | one 1 21 0.1 | other 2 9 22 1.2',
+        'ro-RO': 'one 1 | few 0 2 19 101 119 1.5 | other 20 100 120',
+        'sl-SI': 'one 1 101 | two 2 102 | few 3 4 103 1.5 | other 0 5 11 100',
+        'fr-FR': 'one 0 1 1.5 | many 1000000 | other 2 21 1000001',
+        'pt-BR': 'one 0 1 1.5 | other 2',
+        'pt_PT': 'one 1 | other 0 1.5 2',
+        'es-ES': 'one 1 | many 2000000 | other 0 2 1.5',
+        'he-IL': 'one 1 0.5 | two 2 | other 0 3 10',
+        'ar-EG': 'zero 0 | one 1 | two 2 | few 3 10 103 | many 11 99 111 | other 100 102 1.5',
+        'cy-GB': 'zero 0 | one 1 | two 2 | few 3 | many 6 | other 4 5 7',
+        'hi-IN': 'one 0 1 0.5 | other 2 1.5',
+        'da-DK': 'one 1 0.5 1.5 | other 0 2 2.5',
+        'is-IS': 'one 1 21 0.1 | other 0 2 11',
+        'ja-JP': 'other 0 1 2 21',
+        PL: 'few 2',
+        unknown: 'one 1 | other 0 2'
+    };
+    const createPlurals = (culture, items) => {
+        const atmf = create();
+        atmf.SetCulture(culture);
+        atmf._cachedTranslations = { 'cart.items': items };
+        return atmf;
+    };
+    for (const culture in plurals)
+        test('the forms in ' + culture, () => {
+            const groups = plurals[culture].split(' | ').map(group => group.split(' '));
+            const atmf = createPlurals(culture, Object.fromEntries([...groups.map(([form]) => [form, form]), ['other', 'other']]));
+            for (const [form, ...numbers] of groups)
+                for (const number of numbers) {
+                    assert.equal(atmf.Rend(`{@cart.items ${number}}`), form, number);
+                    atmf.vars.count = Number(number);
+                    assert.equal(atmf.Rend('{@cart.items $count}'), form, number);
+                }
+        });
+
+    test('the values and the tags in them', () => {
+        const atmf = createPlurals('pl-PL', { one: '$0 plik, $1', few: '$0 pliki, {$name}', many: '{#if $0 > 100}dużo{#else}$0 plików{#end}' });
+        atmf.vars.name = 'Ann';
+        assert.equal(atmf.Rend('{@cart.items 1 red}; {@cart.items 22}; {@cart.items 5}; {@cart.items 105}'), '1 plik, red; 22 pliki, Ann; 5 plików; dużo');
+        assert.equal(atmf.Rend('{#use @cart as c}{@c.items 3}{#if @cart.items} yes{#end}'), '3 pliki, Ann yes');
+        assert.equal(atmf.__('@cart.items 1 red'), '1 plik, red');
+    });
+
+    test('without a number it is for one, the same as in a list', () => {
+        for (const items of [{ one: 'one', other: '$0 items' }, ['$0 items', 'one']]) {
+            const atmf = createPlurals('en-US', items);
+            assert.equal(atmf.Rend('{@cart.items},{@cart.items $missing},{@cart.items ""},{@cart.items "5 apples"}'), 'one,one,one,one');
+            assert.equal(atmf.__('@cart.items'), 'one');
+            assert.equal(atmf.Rend('{@cart.items "2"},{@cart.items "1.0"}'), '2 items,one');
+        }
+    });
+
+    test('zero has its own text in all languages', () => {
+        for (const culture of ['en-US', 'pl-PL', 'fr-FR', 'lv-LV'])
+            assert.equal(createPlurals(culture, { zero: 'empty', one: 'one', other: '$0' }).Rend('{@cart.items 0}'), 'empty', culture);
+    });
+
+    test('missing forms', () => {
+        const read = (culture, items) => [0, 1, 2, 5, 1.5].map(number => createPlurals(culture, items).Rend(`{@cart.items ${number}}`)).join();
+        assert.equal(read('pl-PL', { one: '1', other: 'n' }), 'n,1,n,n,n');
+        assert.equal(read('pl-PL', { one: '1', few: '2-4', many: 'n' }), 'n,1,2-4,n,n');
+        assert.equal(read('en-US', { one: '1', few: '2-4', many: 'n' }), 'n,1,n,n,n');
+        assert.equal(read('en-US', { other: 'n' }), 'n,n,n,n,n');
+        assert.equal(read('pl-PL', { one: null, few: null, other: 'n' }), 'n,n,n,n,n');
+        assert.equal(createPlurals('pl-PL', { one: null, other: null }).Rend('{@cart.items ?? "-"}{@cart.items 5 ?? "-"}'), '--');
+    });
+
+    test('lists stay as they were in all languages', () => {
+        for (const culture in plurals) {
+            const read = items => [0, 1, 2, 5, 21, 1.5].map(number => createPlurals(culture, items).Rend(`{@cart.items ${number}}`)).join();
+            assert.equal(read(['$0 many', '$0 one']), '0 many,1 one,2 many,5 many,21 many,1.5 many', culture);
+            assert.equal(read(['$0 many']), '0 many,1 many,2 many,5 many,21 many,1.5 many', culture);
+        }
+    });
+
+    test('other objects stay as they were', () => {
+        for (const items of [{ one: 'First', two: 'Second' }, { one: 'a', other: 'b', title: 'c' }, { Other: 'a' }, { other: { title: 'Other' } }, { one: ['a'], other: 'b' }, { toString: () => 'text', other: 'b' }, {}]) {
+            const atmf = createPlurals('en-US', items);
+            assert.equal(atmf.__('@cart.items'), items);
+            assert.equal(atmf.Rend('{@cart.items 2}'), String(items));
+        }
+    });
+});
+
 describe('Default values', () => {
     ATMFEngine.extensions.Register('test-empty', () => '');
     ATMFEngine.extensions.Register('test-list', ([list]) => `${list.length} in ${JSON.stringify(list)}`);
